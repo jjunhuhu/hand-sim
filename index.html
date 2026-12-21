@@ -638,7 +638,7 @@ async function initLandmarker() {
 
 // ==NET_START==
 // ---------- 멀티 (PeerJS: 폰끼리 직접 연결, 서버 비용 없음) ----------
-const net = { role: null, peer: null, conn: null, remotes: [], lastTx: 0, lastGun: 0, joinId: new URLSearchParams(location.search).get('join') };
+const net = { stat: '', role: null, peer: null, conn: null, remotes: [], lastTx: 0, lastGun: 0, joinId: new URLSearchParams(location.search).get('join') };
 const loadScript = urls => new Promise((res, rej) => {
   let i = 0;
   const next = () => {
@@ -655,12 +655,21 @@ async function netEnsureRemotes() {
   const gs = await Promise.all([0, 1].map(() => loadAny(GLB_URLS, u => loader.loadAsync(u))));
   net.remotes = gs.map((g, i) => { const h = new Hand(g, i === 0); h.remote = true; h.tgt = null; h.rx = 0; return h; });
   net.rgun = game.gunMesh().g; net.rgun.visible = false; scene.add(net.rgun);
+  // 친구 몸 (손이 안 잡혀도 맞은편에 앉아있는 게 보이게)
+  const av = new THREE.Group();
+  const sk = new THREE.MeshStandardMaterial({ color: 0xd9a07f, roughness: 0.7 }), sh = new THREE.MeshStandardMaterial({ color: 0x3b5b8f, roughness: 0.8 });
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 16), sk); head.position.set(0, 0, NET_Z);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  [-0.035, 0.035].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), eyeM); e.position.set(x, 0.015, NET_Z + 0.093); av.add(e); });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.4, 6, 14), sh); body.position.set(0, -0.42, NET_Z - 0.04);
+  av.add(head, body); av.visible = false; scene.add(av); net.avatar = av;
 }
 function netAttach(c, role) {
   c.on('open', async () => {
     if (net.conn && net.conn !== c) { c.close(); return; }
-    net.conn = c; net.role = role;
+    net.conn = c; net.role = role; net.stat = '👥 연결됨 ✅';
     await netEnsureRemotes();
+    net.avatar.visible = true;
     $('mp').style.display = 'none';
     duel.score = [0, 0]; newRound('🔫 결투 시작! 먼저 맞추면 이겨');
   });
@@ -691,6 +700,8 @@ function netAttach(c, role) {
     net.conn = null; net.role = null;
     net.remotes.forEach(r => { r.tgt = null; r.hide(); });
     if (net.rgun) net.rgun.visible = false;
+    if (net.avatar) net.avatar.visible = false;
+    net.stat = '👥 연결이 끊겼어';
     duel.state = 'play'; banner('', 0);
     setStatus('👥 친구가 나갔어');
   };
@@ -710,7 +721,7 @@ async function netHost() {
     if (!net.peer) {
       const id = 'hsim' + Math.random().toString(36).slice(2, 8);
       net.peer = new Peer(id);
-      net.peer.on('connection', c => netAttach(c, 'host'));
+      net.peer.on('connection', c => { net.stat = '👥 친구 들어오는 중…'; netAttach(c, 'host'); });
       net.peer.on('error', e => { mpMsg('연결 오류: ' + (e && e.type || e)); });
       await new Promise((res, rej) => { net.peer.on('open', res); setTimeout(() => rej(new Error('방 서버에 못 붙었어 (인터넷 확인)')), 12000); });
     }
@@ -723,12 +734,18 @@ async function netHost() {
 }
 async function netJoin(id) {
   try {
-    setStatus('👥 친구 방에 들어가는 중…');
+    net.stat = '👥 연결 프로그램 받는 중…';
     await netLoad();
+    net.stat = '👥 방 서버 접속 중…';
     net.peer = new Peer();
-    net.peer.on('error', e => setStatus('👥 연결 오류: ' + (e && e.type || e) + ' (방이 닫혔을 수 있어)'));
-    net.peer.on('open', () => netAttach(net.peer.connect(id, { serialization: 'json' }), 'guest'));
-  } catch (e) { setStatus('👥 ' + (e && e.message || e)); }
+    net.peer.on('error', e => { net.stat = '👥 연결 오류: ' + (e && e.type || e) + (e && e.type === 'peer-unavailable' ? '\n(방장 폰에서 QR 창이 열려있는지, 방장 화면이 켜져있는지 확인)' : ''); });
+    net.peer.on('open', () => {
+      net.stat = '👥 방장 찾는 중…';
+      const c = net.peer.connect(id, { serialization: 'json' });
+      netAttach(c, 'guest');
+      setTimeout(() => { if (!c.open) net.stat = '👥 연결 실패: 15초가 지나도 안 붙었어\n(둘 다 같은 와이파이로 해봐)'; }, 15000);
+    });
+  } catch (e) { net.stat = '👥 ' + (e && e.message || e); }
 }
 function netSendHands() {
   const c = net.conn; if (!c || !c.open) return;
@@ -905,7 +922,7 @@ function loop() {
     drawOverlay(r.landmarks);
     fpsN++;
     if (performance.now() - fpsT > 1000) { fpsV = fpsN; fpsN = 0; fpsT = performance.now(); }
-    const hudTxt = ['인식 ' + fpsV + '회/초 · 손 ' + n + '개'];
+    const hudTxt = ['v8.2 · 인식 ' + fpsV + '회/초 · 손 ' + n + '개'];
     for (let k = 0; k < 2; k++) {
       const di = slotOf[k];
       if (di >= 0) {
@@ -916,6 +933,7 @@ function loop() {
     }
     netSendHands();
     if (net.conn) hudTxt.push('👥 결투 중  승 ' + duel.score[0] + ' · 패 ' + duel.score[1]);
+    else if (net.stat) hudTxt.push(net.stat);
     $('hud').textContent = hudTxt.join('\n');
     setStatus(n ? (game ? game.statusText() : '') : '손이 안 보여 ✋');
   }
