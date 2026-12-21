@@ -13,11 +13,13 @@
   #bar button{background:#ffffff33}
   #start{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:20px;padding:16px 28px;z-index:6}
   #score{position:fixed;top:36px;left:12px;font-size:28px;font-weight:bold;text-shadow:0 2px 6px #000;display:none;z-index:5;pointer-events:none}
+  #dbg{position:fixed;top:76px;left:12px;font-size:12px;color:#ffffffaa;z-index:5;pointer-events:none}
   #cam{position:fixed;top:44px;right:10px;width:110px;border-radius:8px;transform:scaleX(-1);display:none;z-index:4;opacity:.85}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="dbg"></div>
 <div id="score">🧺 0</div>
 <div id="status">시작 버튼을 눌러줘</div>
 <button id="start">▶ 시작 (카메라 켜기)</button>
@@ -167,7 +169,9 @@ function place(mesh, a, b) {
 const TIPS = [4, 9, 14, 19, 24];
 
 class Hand {
-  constructor(gltf) {
+  constructor(gltf, isRight) {
+    this.isRight = isRight;                    // 이 손 모델이 오른손인지 (고정)
+    this.rawX = 0.5; this.edge = false;
     this.group = new THREE.Group();            // 손 모델 (왼손이면 좌우 뒤집어서 씀)
     gltf.scene.traverse(o => { if (o.isMesh) { o.material = skin; o.frustumCulled = false; } });
     this.group.add(gltf.scene);
@@ -185,15 +189,17 @@ class Hand {
     this.has = false;
     this.lastSeen = 0;
   }
-  update(lm, wl, vw, vh, isRight) {
+  update(lm, wl, vw, vh) {
     // 손바닥 너비 → 눈에서의 거리
     const dx = (lm[5].x - lm[17].x) * vw, dy = (lm[5].y - lm[17].y) * vh;
     const s = Math.hypot(dx, dy) / vw;
     // 인식 범위 넓히기: 손이 화면 가운데 근처만 움직여도 가상 손은 끝까지 닿게 (x1.5)
     const dist = Math.min(1.1, Math.max(0.25, 0.3 + (s - 0.07) * 3));
-    const GAIN = 1.5;
-    const ndcX = Math.max(-1.1, Math.min(1.1, (0.5 - lm[9].x) * 2 * GAIN * flipX));
-    const ndcY = Math.max(-1.1, Math.min(1.1, (0.5 - lm[9].y) * 2 * GAIN));
+    // 가로 x1.6, 세로 x2.0 (+위쪽으로 살짝 치우침): 손을 화면 맨 위/옆까지 안 올려도 가상 손이 끝까지 닿음
+    const ndcX = Math.max(-1.1, Math.min(1.1, (0.5 - lm[9].x) * 2 * 1.6 * flipX));
+    const ndcY = Math.max(-1.1, Math.min(1.1, ((0.5 - lm[9].y) * 2 + 0.1) * 2.0));
+    this.rawX = lm[0].x;
+    this.edge = lm[9].y < 0.22 || lm[9].y > 0.9 || lm[9].x < 0.08 || lm[9].x > 0.92;
     const dir = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
     const k = this.has ? 0.55 : 1;
     this.center.lerp(dir.multiplyScalar(dist), k);
@@ -206,7 +212,7 @@ class Hand {
     this.root.visible = true;
 
     // 모델은 오른손 기준 → 왼손이면 x를 뒤집어서 맞추고, 그려질 때 다시 뒤집어줌
-    const mirror = !isRight;
+    const mirror = !this.isRight;
     const M = this.rel.map(v => new THREE.Vector3(mirror ? -v.x : v.x, v.y, v.z));
     const want = Math.min(1.4, Math.max(0.7, M[9].distanceTo(M[0]) / this.rig.bindLen));
     this.sc += (want - this.sc) * 0.3;
@@ -336,7 +342,7 @@ class Game {
       targets: Array.from({ length: 6 }, () => new THREE.Vector3()),
       active: false, placed: false, lost: 0,
       grabbed: null, mode: null, off: new THREE.Vector3(), hold: new THREE.Vector3(),
-      hist: [], palm: new THREE.Vector3(), pinchPt: new THREE.Vector3(), seen: false
+      hist: [], lastOpen: -10, closeN: 0, palm: new THREE.Vector3(), pinchPt: new THREE.Vector3(), seen: false
     };
   }
 
@@ -396,13 +402,13 @@ class Game {
   }
 
   // 손 정보 넣기. info = { palm, tips[5], grip, pinch, pinchPt }  (없으면 null = 손 안 보임)
-  updateHand(i, info, dt) {
+  updateHand(i, info, dt, edge) {
     const h = this.hands[i];
     if (!info) {
       h.lost += dt;
       h.active = false; h.placed = false; h.seen = false;
       h.bodies.forEach(b => { b.collisionFilterMask = 0; });
-      if (h.grabbed && h.lost > 0.4) this.release(h, false);
+      if (h.grabbed && h.lost > (edge ? 1.2 : 0.4)) this.release(h, false);
       return;
     }
     h.lost = 0; h.active = true; h.seen = true;
@@ -413,14 +419,18 @@ class Game {
     h.hist.push({ t: this.t, p: info.palm.clone() });
     while (h.hist.length > 2 && this.t - h.hist[0].t > 0.3) h.hist.shift();
 
-    const pinchNow = info.pinch < (h.grabbed && h.mode === 'pinch' ? 0.8 : 0.45);
-    const fistNow = info.grip < (h.grabbed && h.mode === 'fist' ? 0.95 : 0.72);
-    if (!h.grabbed) {
+    // 손을 편 다음에 "쥐는 동작"을 해야 잡힘 (그냥 대고만 있으면 안 잡힘)
+    if (info.grip > 0.9 && info.pinch > 0.6) h.lastOpen = this.t;
+    const armed = this.t - h.lastOpen < 1.5;
+    const pinchNow = info.pinch < (h.grabbed && h.mode === 'pinch' ? 0.7 : 0.3);
+    const fistNow = info.grip < (h.grabbed && h.mode === 'fist' ? 0.95 : 0.62);
+    h.closeN = (pinchNow || fistNow) ? h.closeN + 1 : 0;
+    if (!h.grabbed && armed && h.closeN >= 2) {
       let mode = null, anchor = null;
       if (pinchNow) { mode = 'pinch'; anchor = info.pinchPt; }
       else if (fistNow) { mode = 'fist'; anchor = info.palm; }
       if (mode) {
-        const o = this.nearest(anchor, mode === 'pinch' ? 0.035 : 0.05);
+        const o = this.nearest(anchor, mode === 'pinch' ? 0.03 : 0.045);
         if (o) {
           h.grabbed = o; h.mode = mode; o.held = h;
           h.off.copy(o.body.position).sub(anchor);
@@ -553,7 +563,7 @@ async function start() {
   try {
     await initLandmarker();
     setStatus('손 모델 불러오는 중…');
-    if (!hands.length) hands = (await Promise.all([loader.loadAsync(MODEL_URL), loader.loadAsync(MODEL_URL)])).map(g => new Hand(g));
+    if (!hands.length) hands = (await Promise.all([loader.loadAsync(MODEL_URL), loader.loadAsync(MODEL_URL)])).map((g, i) => new Hand(g, i === 0));
     setStatus('카메라 켜는 중…');
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
@@ -582,20 +592,37 @@ function loop() {
     const hd = r.handednesses || r.handedness || [];
     const detDt = Math.min(0.1, Math.max(0.005, (performance.now() - lastDet) / 1000));
     lastDet = performance.now();
-    for (let i = 0; i < 2; i++) {
-      if (i < n) {
-        // 카메라 원본(거울 아님)이라 라벨이 반대로 나옴: 'Left' = 내 오른손
-        const label = hd[i] && hd[i][0] ? hd[i][0].categoryName : 'Left';
-        const isRight = ((label === 'Left') !== (flipX < 0)) !== swapHand;
-        const info = hands[i].update(r.landmarks[i], r.worldLandmarks[i], video.videoWidth, video.videoHeight, isRight);
-        if (game) game.updateHand(i, info, detDt);
-      } else if (game) game.updateHand(i, null, detDt);
+    // 슬롯 0 = 내 오른손, 슬롯 1 = 내 왼손 (손마다 자기 모델을 계속 씀)
+    const slotOf = [-1, -1];
+    const sideFlip = (flipX < 0) !== swapHand;
+    const rightSlot = sideFlip ? 1 : 0, leftSlot = 1 - rightSlot;
+    if (n >= 2) {
+      // 두 손이면 위치로 구분: 카메라 원본에서 왼쪽에 있는 손 = 내 오른손 (라벨 안 믿음)
+      const a = r.landmarks[0][0].x < r.landmarks[1][0].x ? 0 : 1;
+      slotOf[rightSlot] = a; slotOf[leftSlot] = 1 - a;
+    } else if (n === 1) {
+      const label = hd[0] && hd[0][0] ? hd[0][0].categoryName : 'Left';   // 원본이라 'Left' = 내 오른손
+      const x0 = r.landmarks[0][0].x, nowT = performance.now();
+      let sl = -1;
+      for (const k of [0, 1]) if (sl < 0 && hands[k].has && nowT - hands[k].lastSeen < 400 && Math.abs(hands[k].rawX - x0) < 0.18) sl = k;
+      if (sl < 0) sl = label === 'Left' ? rightSlot : leftSlot;
+      slotOf[sl] = 0;
     }
+    const dbg = [];
+    for (let k = 0; k < 2; k++) {
+      const di = slotOf[k];
+      if (di >= 0) {
+        const info = hands[k].update(r.landmarks[di], r.worldLandmarks[di], video.videoWidth, video.videoHeight);
+        if (game) game.updateHand(k, info, detDt);
+        dbg.push((k === 0 ? '오른손' : '왼손') + ' 주먹' + info.grip.toFixed(2) + ' 핀치' + info.pinch.toFixed(2));
+      } else if (game) game.updateHand(k, null, detDt, hands[k].edge);
+    }
+    $('dbg').textContent = dbg.join('  ');
     setStatus(n ? (game ? game.statusText() : '') : '손이 안 보여 ✋');
   }
   const now = performance.now();
   const fdt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
-  hands.forEach(h => { if (h.has && now - h.lastSeen > 500) h.hide(); });
+  hands.forEach(h => { if (h.has && now - h.lastSeen > (h.edge ? 1200 : 500)) h.hide(); });
   if (game) game.step(fdt);
   renderer.render(scene, camera);
 }
