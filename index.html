@@ -14,7 +14,7 @@
   #start{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:20px;padding:16px 28px;z-index:6}
   #cam{position:fixed;top:44px;right:10px;width:110px;border-radius:8px;transform:scaleX(-1);display:none;z-index:4;opacity:.85}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="status">시작 버튼을 눌러줘</div>
@@ -23,10 +23,89 @@
 <div id="bar">
   <button id="btnCam">카메라 보기</button>
   <button id="btnFlip">좌우 바꾸기</button>
+  <button id="btnSwap">왼/오른손 바꾸기</button>
 </div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HandLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
+// ---------- 손 모델 연결 코드 ----------
+// MediaPipe 손 관절 21개 → WebXR 손 모델(뼈 25개)에 맞추는 코드
+
+const FINGERS = ['index-finger', 'middle-finger', 'ring-finger', 'pinky-finger'];
+const NAMES = ['wrist', 'thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'];
+for (const f of FINGERS) {
+  NAMES.push(`${f}-metacarpal`, `${f}-phalanx-proximal`, `${f}-phalanx-intermediate`, `${f}-phalanx-distal`, `${f}-tip`);
+}
+
+// 각 뼈의 다음 뼈(방향 계산용). 끝마디는 -1
+const NEXT = new Array(25).fill(-1);
+const PREV = new Array(25).fill(-1);
+NEXT[0] = 11; // 손목 → 가운데 손가락 뿌리 방향
+[[1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17, 18, 19], [20, 21, 22, 23, 24]].forEach(ch => {
+  for (let i = 0; i < ch.length - 1; i++) { NEXT[ch[i]] = ch[i + 1]; PREV[ch[i + 1]] = ch[i]; }
+});
+PREV[1] = 0; PREV[5] = 0; PREV[10] = 0; PREV[15] = 0; PREV[20] = 0;
+
+const _m = new THREE.Matrix4();
+const _n = new THREE.Vector3(), _f = new THREE.Vector3(), _x = new THREE.Vector3(), _u = new THREE.Vector3(), _v = new THREE.Vector3();
+
+// 관절 위치 25개 → 각 관절의 방향(쿼터니언) 25개
+function frames(P, out) {
+  _u.subVectors(P[11], P[0]);
+  _v.subVectors(P[21], P[6]);
+  _n.crossVectors(_u, _v).normalize();
+  for (let i = 0; i < 25; i++) {
+    if (NEXT[i] >= 0) _f.subVectors(P[NEXT[i]], P[i]);
+    else _f.subVectors(P[i], P[PREV[i]]);
+    _f.normalize();
+    const nn = _n.clone().addScaledVector(_f, -_n.dot(_f)).normalize();
+    _x.crossVectors(_f, nn).normalize();
+    _m.makeBasis(_x, _f, nn);
+    (out[i] ||= new THREE.Quaternion()).setFromRotationMatrix(_m);
+  }
+  return out;
+}
+
+// MediaPipe 21점(Vector3) → 모델 25관절 위치
+function mpTo25(M, out) {
+  const lerp = (a, b, t) => new THREE.Vector3().lerpVectors(M[a], M[b], t);
+  out[0] = M[0].clone();
+  for (let i = 0; i < 4; i++) out[1 + i] = M[1 + i].clone();
+  [5, 9, 13, 17].forEach((b, k) => {
+    const o = 5 + k * 5;
+    out[o] = lerp(0, b, 0.32);
+    out[o + 1] = M[b].clone();
+    out[o + 2] = M[b + 1].clone();
+    out[o + 3] = M[b + 2].clone();
+    out[o + 4] = M[b + 3].clone();
+  });
+  return out;
+}
+
+class HandRig {
+  constructor(root) {
+    this.root = root;
+    this.bones = NAMES.map(n => root.getObjectByName(n));
+    if (this.bones.some(b => !b)) throw new Error('손 모델 뼈를 못 찾았어');
+    this.bindP = this.bones.map(b => b.position.clone());
+    this.bindQ = this.bones.map(b => b.quaternion.clone());
+    this.bindF = frames(this.bindP, []);
+    this.bindInv = this.bindF.map(q => q.clone().invert());
+    this.bindLen = this.bindP[11].distanceTo(this.bindP[0]);
+    this.cur = [];
+  }
+  // 뼈 위치/방향 적용. P: 25개 위치(모델 크기 기준 로컬 좌표)
+  fit(P) {
+    frames(P, this.cur);
+    for (let i = 0; i < 25; i++) {
+      const b = this.bones[i];
+      b.position.copy(P[i]);
+      b.quaternion.copy(this.cur[i]).multiply(this.bindInv[i]).multiply(this.bindQ[i]);
+    }
+  }
+}
 
 const $ = id => document.getElementById(id);
 const statusEl = $('status'), video = $('cam');
@@ -48,6 +127,8 @@ scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.1));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(0.5, 1, 1);
 scene.add(sun);
+const eyeLight = new THREE.PointLight(0xffe8d8, 0.8, 3);
+scene.add(eyeLight);
 
 const grid = new THREE.GridHelper(20, 80, 0x3a6aa0, 0x1d3250);
 grid.position.y = -0.7;
@@ -59,91 +140,102 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-// ---------- 손 모델 ----------
-const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
-               [9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
-const JR = [0.016];
-for (let i = 1; i <= 20; i++) JR.push([0.0125, 0.0105, 0.0092, 0.0082][(i - 1) % 4]);
-
-const skin = new THREE.MeshStandardMaterial({ color: 0xe8b090, roughness: 0.7, side: THREE.DoubleSide });
-const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.9 });
-const sphereGeo = new THREE.SphereGeometry(1, 14, 10);
-const cylGeo = new THREE.CylinderGeometry(1, 1, 1, 12, 1, false);
-const sleeveGeo = new THREE.CylinderGeometry(0.036, 0.048, 1, 16, 1, false);
-const skinArmGeo = new THREE.CylinderGeometry(0.03, 0.034, 1, 14, 1, false);
+// ---------- 손 모델 (피부가 뼈에 붙는 진짜 손 모델) ----------
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0.20/dist/profiles/generic-hand/right.glb';
+const skin = new THREE.MeshStandardMaterial({ color: 0xdfa585, roughness: 0.62, emissive: 0x2a120a, emissiveIntensity: 0.5 });
+const nailMat = new THREE.MeshStandardMaterial({ color: 0xf3c9bd, roughness: 0.3 });
+const nailGeo = new THREE.SphereGeometry(1, 14, 8).scale(0.0062, 0.0016, 0.0085);
+const armGeo = new THREE.CylinderGeometry(0.046, 0.030, 1, 20, 1, false);
+const wristGeo = new THREE.SphereGeometry(0.031, 18, 12);
 const UP = new THREE.Vector3(0, 1, 0);
-const _d = new THREE.Vector3();
+const _d = new THREE.Vector3(), _bm = new THREE.Matrix4();
+const loader = new GLTFLoader();
+let flipX = 1, swapHand = false;
 
-function place(mesh, a, b, r) {
+function place(mesh, a, b) {
   _d.subVectors(b, a);
   const len = _d.length() || 1e-6;
   mesh.position.copy(a).addScaledVector(_d, 0.5);
   mesh.quaternion.setFromUnitVectors(UP, _d.divideScalar(len));
-  mesh.scale.set(r, len, r);
+  mesh.scale.set(1, len, 1);
 }
 
-let flipX = 1;
+const TIPS = [4, 9, 14, 19, 24];
 
 class Hand {
-  constructor() {
-    this.group = new THREE.Group();
-    this.group.visible = false;
-    scene.add(this.group);
-    this.pts = Array.from({ length: 21 }, () => new THREE.Vector3());
-    this.joints = JR.map(r => { const m = new THREE.Mesh(sphereGeo, skin); m.scale.setScalar(r); this.group.add(m); return m; });
-    this.bones = BONES.map(() => { const m = new THREE.Mesh(cylGeo, skin); this.group.add(m); return m; });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
-    g.setIndex([0,1,2, 0,2,3, 0,3,4, 0,4,5]);
-    this.palm = new THREE.Mesh(g, skin);
-    this.palm.frustumCulled = false;
-    this.group.add(this.palm);
-    this.armSkin = new THREE.Mesh(skinArmGeo, skin);
-    this.sleeve = new THREE.Mesh(sleeveGeo, sleeveMat);
-    this.group.add(this.armSkin, this.sleeve);
+  constructor(gltf) {
+    this.group = new THREE.Group();            // 손 모델 (왼손이면 좌우 뒤집어서 씀)
+    gltf.scene.traverse(o => { if (o.isMesh) { o.material = skin; o.frustumCulled = false; } });
+    this.group.add(gltf.scene);
+    this.rig = new HandRig(gltf.scene);
+    this.nails = TIPS.map(() => { const m = new THREE.Mesh(nailGeo, nailMat); this.group.add(m); return m; });
+    this.arm = new THREE.Mesh(armGeo, skin);
+    this.wrist = new THREE.Mesh(wristGeo, skin);
+    this.root = new THREE.Group();
+    this.root.add(this.group, this.arm, this.wrist);
+    this.root.visible = false;
+    scene.add(this.root);
+    this.rel = Array.from({ length: 21 }, () => new THREE.Vector3());
+    this.center = new THREE.Vector3();
+    this.sc = 1;
     this.has = false;
     this.lastSeen = 0;
   }
-  update(lm, wl, vw, vh) {
-    // 손 크기(손바닥 너비) → 눈에서의 거리
+  update(lm, wl, vw, vh, isRight) {
+    // 손바닥 너비 → 눈에서의 거리
     const dx = (lm[5].x - lm[17].x) * vw, dy = (lm[5].y - lm[17].y) * vh;
     const s = Math.hypot(dx, dy) / vw;
     const dist = 0.15 + s * 2.4;
     const ndcX = (0.5 - lm[9].x) * 2 * flipX, ndcY = (0.5 - lm[9].y) * 2;
     const dir = new THREE.Vector3(ndcX, ndcY, 0.5).unproject(camera).sub(camera.position).normalize();
-    const center = dir.multiplyScalar(dist);
     const k = this.has ? 0.55 : 1;
+    this.center.lerp(dir.multiplyScalar(dist), k);
     for (let i = 0; i < 21; i++) {
-      const t = new THREE.Vector3(
-        -(wl[i].x - wl[9].x) * flipX,
-        -(wl[i].y - wl[9].y),
-        (wl[i].z - wl[9].z)
-      ).add(center);
-      this.pts[i].lerp(t, k);
+      const t = new THREE.Vector3(-(wl[i].x - wl[9].x) * flipX, -(wl[i].y - wl[9].y), wl[i].z - wl[9].z);
+      this.rel[i].lerp(t, k);
     }
     this.has = true;
     this.lastSeen = performance.now();
-    this.group.visible = true;
-    this.refresh();
+    this.root.visible = true;
+
+    // 모델은 오른손 기준 → 왼손이면 x를 뒤집어서 맞추고, 그려질 때 다시 뒤집어줌
+    const mirror = !isRight;
+    const M = this.rel.map(v => new THREE.Vector3(mirror ? -v.x : v.x, v.y, v.z));
+    const want = Math.min(1.4, Math.max(0.7, M[9].distanceTo(M[0]) / this.rig.bindLen));
+    this.sc += (want - this.sc) * 0.3;
+    const sc = this.sc;
+    const P = mpTo25(M.map(v => v.clone().divideScalar(sc)), []);
+    this.rig.fit(P);
+    this.group.position.copy(this.center);
+    this.group.scale.set(mirror ? -sc : sc, sc, sc);
+
+    // 손톱 (손등 쪽 방향 = 손가락방향 × 엄지쪽방향)
+    const F = new THREE.Vector3().subVectors(P[11], P[0]).normalize();
+    const T = new THREE.Vector3().subVectors(P[6], P[21]).normalize();
+    const B = new THREE.Vector3().crossVectors(F, T).normalize();
+    TIPS.forEach((tip, n) => {
+      const f = new THREE.Vector3().subVectors(P[tip], P[tip - 1]).normalize();
+      const bp = B.clone().addScaledVector(f, -B.dot(f)).normalize();
+      if (n === 0) {
+        const tp = T.clone().addScaledVector(f, -T.dot(f)).normalize();
+        bp.addScaledVector(tp, 0.9).normalize();
+      }
+      const x = new THREE.Vector3().crossVectors(bp, f).normalize();
+      _bm.makeBasis(x, bp, f);
+      const nail = this.nails[n];
+      nail.quaternion.setFromRotationMatrix(_bm);
+      nail.position.copy(P[tip]).addScaledVector(f, -0.0065).addScaledVector(bp, 0.0069);
+    });
+
+    // 맨팔 (손목에서 내 쪽으로)
+    const W = this.center.clone().add(this.rel[0]);
+    const back = new THREE.Vector3().subVectors(this.rel[0], this.rel[9]).normalize();
+    place(this.arm, W.clone().addScaledVector(back, -0.02), W.clone().addScaledVector(back, 0.45));
+    this.wrist.position.copy(W);
   }
-  refresh() {
-    const p = this.pts;
-    this.joints.forEach((m, i) => m.position.copy(p[i]));
-    BONES.forEach(([a, b], i) => place(this.bones[i], p[a], p[b], Math.min(JR[a], JR[b]) * 0.92));
-    const pa = this.palm.geometry.attributes.position;
-    [0, 1, 5, 9, 13, 17].forEach((id, i) => pa.setXYZ(i, p[id].x, p[id].y, p[id].z));
-    pa.needsUpdate = true;
-    this.palm.geometry.computeVertexNormals();
-    // 팔뚝: 손목 → 가운데 손가락 뿌리 반대 방향
-    const back = new THREE.Vector3().subVectors(p[0], p[9]).normalize();
-    const w2 = p[0].clone().addScaledVector(back, 0.07);
-    const w3 = w2.clone().addScaledVector(back, 0.4);
-    place(this.armSkin, p[0], w2, 1);
-    place(this.sleeve, w2, w3, 1);
-  }
-  hide() { this.group.visible = false; this.has = false; }
+  hide() { this.root.visible = false; this.has = false; }
 }
-const hands = [new Hand(), new Hand()];
+let hands = [];
 
 // ---------- 손 인식 ----------
 let landmarker = null;
@@ -166,6 +258,8 @@ async function start() {
   $('start').style.display = 'none';
   try {
     await initLandmarker();
+    setStatus('손 모델 불러오는 중…');
+    if (!hands.length) hands = (await Promise.all([loader.loadAsync(MODEL_URL), loader.loadAsync(MODEL_URL)])).map(g => new Hand(g));
     setStatus('카메라 켜는 중…');
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
@@ -189,8 +283,14 @@ function loop() {
     lastT = video.currentTime;
     const r = landmarker.detectForVideo(video, performance.now());
     const n = r.landmarks.length;
+    const hd = r.handednesses || r.handedness || [];
     for (let i = 0; i < 2; i++) {
-      if (i < n) hands[i].update(r.landmarks[i], r.worldLandmarks[i], video.videoWidth, video.videoHeight);
+      if (i < n) {
+        // 카메라 원본(거울 아님)이라 라벨이 반대로 나옴: 'Left' = 내 오른손
+        const label = hd[i] && hd[i][0] ? hd[i][0].categoryName : 'Left';
+        const isRight = ((label === 'Left') !== (flipX < 0)) !== swapHand;
+        hands[i].update(r.landmarks[i], r.worldLandmarks[i], video.videoWidth, video.videoHeight, isRight);
+      }
     }
     setStatus(n ? '' : '손이 안 보여 ✋');
   }
@@ -202,6 +302,7 @@ function loop() {
 $('start').onclick = start;
 $('btnCam').onclick = () => { video.style.display = video.style.display === 'block' ? 'none' : 'block'; };
 $('btnFlip').onclick = () => { flipX = -flipX; hands.forEach(h => h.hide()); };
+$('btnSwap').onclick = () => { swapHand = !swapHand; };
 </script>
 </body>
 </html>
