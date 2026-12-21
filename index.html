@@ -10,6 +10,9 @@
   #status{position:fixed;top:10px;left:10px;right:10px;text-align:center;font-size:15px;text-shadow:0 1px 4px #000;pointer-events:none;z-index:5}
   #bar{position:fixed;bottom:14px;left:0;right:0;display:none;justify-content:center;flex-wrap:wrap;gap:8px;z-index:5}
   #mp{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;background:#0b1020ee;padding:20px;box-sizing:border-box;text-align:center}
+  #gm{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;background:#0b1020f2;padding:26px 20px;box-sizing:border-box;text-align:center}
+  #gm button{display:block;width:260px;margin:5px auto;padding:11px;font-size:16px;flex:none}
+  #gm .d{font-size:12px;color:#9fb0d6;margin:-2px 0 6px}
   #mp img{width:230px;height:230px;background:#fff;padding:10px;border-radius:12px;image-rendering:pixelated}
   #mp .u{margin:10px 0;font-size:11px;color:#9fb0d6;word-break:break-all;max-width:320px}
   #mp button{margin:4px}
@@ -34,7 +37,7 @@
   #menu .foot{position:absolute;bottom:14px;font-size:11px;color:#6f7fa6}
   #score{position:fixed;top:36px;left:12px;font-size:28px;font-weight:bold;text-shadow:0 2px 6px #000;display:none;z-index:5;pointer-events:none}
   #hud{white-space:pre-line;position:fixed;top:40px;left:12px;font-size:12px;color:#ffffffaa;z-index:5;pointer-events:none}
-  #camBox{position:fixed;top:44px;right:10px;width:130px;transform:scaleX(-1);display:none;z-index:4;opacity:.92;border-radius:8px;overflow:hidden;background:#000}
+  #camBox{position:fixed;top:44px;right:10px;width:130px;display:none;z-index:4;opacity:.92;border-radius:8px;overflow:hidden;background:#000}
   #cam{width:100%;display:block}
   #ov{position:absolute;inset:0;width:100%;height:100%}
 </style>
@@ -42,6 +45,18 @@
 </head>
 <body>
 <div id="hud"></div>
+<div id="gm"><h2 style="margin:0 0 4px">🎮 뭐 하고 놀까?</h2><div id="gmMsg" style="font-size:13px;color:#ffd38a;min-height:18px;margin-bottom:6px"></div>
+  <div class="d">🏠 방 고르기 (친구랑 같이 들어가)</div>
+  <button data-l="toys">🏠 장난감 방</button><div class="d">공·블록·컵·핸드스피너 집고 던지기</div>
+  <button data-l="range">🎯 사격장</button><div class="d">리볼버로 캔 6개 먼저 쓰러뜨리기</div>
+  <button data-l="chess">♟ 체스판</button><div class="d">마주 앉아 말을 집어서 옮기기</div>
+  <button data-l="fish">🎣 낚시</button><div class="d">입질 오면 확 들어올려서 5마리 먼저</div>
+  <button data-l="duel">🔫 리볼버 결투</button><div class="d">먼저 맞추면 승리</div>
+  <div class="d" style="margin-top:8px">✌️ 손 놀이</div>
+  <button data-m="rps">✌️ 가위바위보</button>
+  <button data-m="react">⚡ 번개 반응</button>
+  <button data-m="count">🖐 손가락 숫자</button><div class="d">숫자만큼 먼저 펴기 (엄지 빼고, 양손 합쳐서)</div>
+  <button id="gmClose">닫기</button></div>
 <div id="mp"><h2 style="margin:0 0 6px">👥 친구 초대</h2><div id="mpMsg" style="font-size:14px;color:#ffd38a;min-height:20px;margin-bottom:10px">준비 중…</div><img id="qr" alt="QR" style="display:none"><div class="u" id="mpUrl"></div><div><button id="mpCopy">링크 복사</button><button id="mpClose">닫기</button></div></div>
 <div id="status"></div>
 <div id="menu">
@@ -50,12 +65,12 @@
   <div class="fl" style="bottom:16%;left:14%;font-size:36px;animation-delay:-5s">🟢</div>
   <div class="fl" style="bottom:22%;right:10%;font-size:42px;animation-delay:-2s">🟣</div>
   <h1>🖐️ 핸드 시뮬레이터</h1>
-  <div class="sub">카메라로 내 손을 읽어서<br>1인칭 3D 손으로 리볼버를 쥐고<br>친구랑 결투까지 해봐</div>
+  <div class="sub">카메라로 내 손을 읽어서<br>1인칭 3D 손으로 물건을 집고<br>친구랑 방을 골라서 놀아봐</div>
   <div class="card">
     <div class="row"><div class="ic">✋</div><div><b>손 보여주기</b><span>카메라 앞에 손바닥을 펴봐</span></div></div>
     <div class="row"><div class="ic">🔫</div><div><b>리볼버 집기</b><span>탁자 위 리볼버를 쥐고 검지를 펴봐</span></div></div>
     <div class="row"><div class="ic">✊</div><div><b>쥐기 / 펴기</b><span>반쯤만 쥐어도 잡혀. 펴면 놔</span></div></div>
-    <div class="row"><div class="ic">💥</div><div><b>발사</b><span>검지를 쭉 폈다가 확 접으면 발사. 멀티에선 먼저 맞추면 승리</span></div></div>
+    <div class="row"><div class="ic">🎮</div><div><b>방 고르기</b><span>🎮 놀이 버튼: 장난감 방·사격장·체스·낚시·결투</span></div></div>
   </div>
   <div class="tip">💡 폰은 세워두고, 손은 카메라에서 30~50cm쯤 떨어뜨리면 제일 잘 읽혀. 양손도 돼!</div>
   <button id="start">▶ 시작</button>
@@ -70,6 +85,7 @@
   <button id="btnSwap">왼/오른손 바꾸기</button>
   <button id="btnMulti">👥 멀티 (QR)</button>
   <button id="btnFire">🔫 발사</button>
+  <button id="btnGames">🎮 놀이</button>
 </div>
 <script>setTimeout(function(){if(!window.__ok){var m=document.getElementById("menuMsg");if(m){m.style.whiteSpace="pre-line";m.textContent="⚠️ 프로그램을 못 불러왔어.\n인터넷 확인하고 페이지를 새로고침해줘";}}},15000);</script>
 <script type="module">
@@ -199,7 +215,10 @@ const wristGeo = new THREE.SphereGeometry(0.031, 18, 12);
 const UP = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3(), _bm = new THREE.Matrix4();
 const loader = new GLTFLoader();
-let flipX = 1, swapHand = false;
+// 폰 앞카메라 영상은 이미 거울처럼 뒤집혀 나오는 경우가 많아서 기본은 -1. 반대로 나오면 '좌우 바꾸기'를 누르면 되고, 고른 건 기억해둬
+let flipX = -1, swapHand = false;
+try { const sv = localStorage.getItem('hs_flip'); if (sv === '1') flipX = 1; else if (sv === '-1') flipX = -1; } catch (e) {}
+const applyMirror = () => { const b = document.getElementById('camBox'); if (b) b.style.transform = flipX < 0 ? 'none' : 'scaleX(-1)'; };
 
 function place(mesh, a, b) {
   _d.subVectors(b, a);
@@ -347,21 +366,29 @@ class Hand {
 let hands = [];
 
 // ==GAME_START==
-// ---------- 리볼버 집기 (물리엔진) ----------
+// ---------- 레벨 + 물건 집기 (물리엔진) ----------
 const G_OBJ = 1, G_STATIC = 2, G_HAND = 4;
 const FIXED = 1 / 60;
 const TABLE_Y = -0.22;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const _bm2 = new THREE.Matrix4();
+const yawOnly = q => { const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'); return new THREE.Quaternion().setFromEuler(new THREE.Euler(0, e.y, 0, 'YXZ')); };
+const MT = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0, ...o });
+const LEVELS = ['duel', 'range', 'toys', 'chess', 'fish'];
 
 class Game {
   constructor(scene, camera) {
     this.scene = scene;
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -9.8, 0) });
+    this.world.allowSleep = true;
     this.world.defaultContactMaterial.friction = 0.5;
     this.world.defaultContactMaterial.restitution = 0.1;
+    this.mBall = new CANNON.Material('ball');
+    this.world.addContactMaterial(new CANNON.ContactMaterial(this.mBall, this.world.defaultMaterial, { friction: 0.4, restitution: 0.6 }));
     this.t = 0;
-    this.objs = [];
+    this.objs = []; this.extra = []; this.sbodies = [];
+    this.gun = null; this.fish = null; this.rs = null; this.level = null;
+    this.netOn = false; this.isHost = true; this.onClaim = null; this.onBite = null; this.onLevelWin = null;
     const W = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * 0.6;
     this.tw = Math.max(W * 1.25, 0.35);
     this.spot = new THREE.Vector3(-Math.min(W * 0.25, 0.1), TABLE_Y + 0.05, -0.5);
@@ -369,7 +396,7 @@ class Game {
     this.hands = [0, 1].map(() => this.makeHand());
     this.onFire = null; this.lastShot = -9;
     this.world.addEventListener('preStep', () => this.preStep());
-    this.makeGun();
+    this.loadLevel('duel');
   }
 
   buildStatics() {
@@ -397,31 +424,44 @@ class Game {
       bodies: [mk(0.03), mk(0.01), mk(0.01), mk(0.01), mk(0.01), mk(0.01)],
       targets: Array.from({ length: 6 }, () => new THREE.Vector3()),
       active: false, placed: false, lost: 0, seen: false,
-      grabbed: null, closeN: 0, openN: 0,
+      grabbed: null, closeN: 0, openN: 0, armed: false,
       hold: new THREE.Vector3(), holdQ: new THREE.Quaternion(),
+      relQ: new THREE.Quaternion(), relP: new THREE.Vector3(),
       hist: [], palm: new THREE.Vector3()
     };
   }
 
+  // ---------- 레벨 ----------
+  loadLevel(name) {
+    if (!LEVELS.includes(name)) name = 'duel';
+    this.hands.forEach(h => { h.grabbed = null; h.armed = false; });
+    this.objs.forEach(o => { this.world.removeBody(o.body); this.scene.remove(o.mesh); });
+    this.extra.forEach(m => this.scene.remove(m));
+    this.sbodies.forEach(b => this.world.removeBody(b));
+    this.objs = []; this.extra = []; this.sbodies = [];
+    this.gun = null; this.fish = null; this.rs = null; this.level = name;
+    ({ duel: () => this.makeGun(), range: () => this.buildRange(), toys: () => this.buildToys(), chess: () => this.buildChess(), fish: () => this.buildFish() })[name]();
+    this.objs.forEach(o => this.place(o));
+    this.initOwners();
+  }
+
+  addObj(o) {
+    o.id = this.objs.length; o.held = null; o.owner = 'me'; o.rxT = 0; o.tgt = null;
+    o.mass = o.body.mass;
+    o.body.allowSleep = true; o.body.sleepSpeedLimit = 0.08; o.body.sleepTimeLimit = 0.5;
+    this.world.addBody(o.body); this.scene.add(o.mesh);
+    this.objs.push(o);
+    return o;
+  }
+  addStatic(shape, x, y, z, mesh) {
+    const b = new CANNON.Body({ mass: 0, shape, collisionFilterGroup: G_STATIC, collisionFilterMask: G_OBJ });
+    b.position.set(x, y, z); this.world.addBody(b); this.sbodies.push(b);
+    if (mesh) { mesh.position.set(x, y, z); this.scene.add(mesh); this.extra.push(mesh); }
+    return b;
+  }
+  homeAt(o, x, y, z, ex = 0, ey = 0, ez = 0) { o.home = { p: new THREE.Vector3(x, y, z), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(ex, ey, ez)) }; }
+
   // 리볼버 모델 (원점 = 손잡이 가운데, 총구는 -Z, 위는 +Y)
-  makeGun() {
-    const { g, mats } = this.gunMesh();
-    this.scene.add(g);
-    const body = new CANNON.Body({ mass: 0.5, collisionFilterGroup: G_OBJ, collisionFilterMask: G_OBJ | G_STATIC | G_HAND, linearDamping: 0.05, angularDamping: 0.2 });
-    body.addShape(new CANNON.Box(new CANNON.Vec3(0.014, 0.03, 0.07)), new CANNON.Vec3(0, 0.055, -0.01));
-    body.addShape(new CANNON.Box(new CANNON.Vec3(0.012, 0.012, 0.07)), new CANNON.Vec3(0, 0.064, -0.14));
-    body.addShape(new CANNON.Box(new CANNON.Vec3(0.016, 0.047, 0.022)), new CANNON.Vec3(0, -0.01, 0.03));
-    this.world.addBody(body);
-    this.gun = { body, mesh: g, mats, ext: 0.07, held: null };
-    this.objs.push(this.gun);
-    this.place(this.gun);
-  }
-
-  muzzle() {
-    const m = this.gun.mesh; m.updateMatrixWorld(true);
-    return { o: m.localToWorld(new THREE.Vector3(0, 0.064, -0.215)), d: new THREE.Vector3(0, 0, -1).applyQuaternion(m.quaternion).normalize() };
-  }
-
   gunMesh() {
     const E = { emissive: 0xffffff, emissiveIntensity: 0 };
     const steel = new THREE.MeshStandardMaterial({ color: 0x6a7280, roughness: 0.28, metalness: 0.7, ...E });
@@ -430,52 +470,255 @@ class Game {
     const brass = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.35, metalness: 0.8, ...E });
     const g = new THREE.Group();
     const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-    const along = (r, len) => new THREE.CylinderGeometry(r, r, len, 20).rotateX(Math.PI / 2);   // Z축 방향 원통
-    add(new THREE.BoxGeometry(0.028, 0.05, 0.06), steel, 0, 0.05, 0.025);            // 몸통(프레임)
-    add(new THREE.BoxGeometry(0.018, 0.008, 0.11), steel, 0, 0.083, -0.02);          // 윗부분(가늠자 띠)
-    add(along(0.0235, 0.05), steel, 0, 0.056, -0.035);                               // 실린더(약실 원통)
-    for (let i = 0; i < 6; i++) {                                                    // 약실 구멍 6개 (앞면)
+    const along = (r, len) => new THREE.CylinderGeometry(r, r, len, 20).rotateX(Math.PI / 2);
+    add(new THREE.BoxGeometry(0.028, 0.05, 0.06), steel, 0, 0.05, 0.025);
+    add(new THREE.BoxGeometry(0.018, 0.008, 0.11), steel, 0, 0.083, -0.02);
+    add(along(0.0235, 0.05), steel, 0, 0.056, -0.035);
+    for (let i = 0; i < 6; i++) {
       const a = i / 6 * Math.PI * 2;
       add(along(0.0065, 0.004), dark, Math.cos(a) * 0.0145, 0.056 + Math.sin(a) * 0.0145, -0.0605);
     }
-    add(along(0.0115, 0.14), steel, 0, 0.064, -0.14);                                // 총신
-    add(along(0.0062, 0.09), steel, 0, 0.04, -0.115);                                // 탄피 배출봉
-    add(new THREE.BoxGeometry(0.006, 0.012, 0.008), steel, 0, 0.082, -0.205);        // 가늠쇠
-    add(new THREE.BoxGeometry(0.008, 0.024, 0.01), steel, 0, 0.09, 0.052).rotation.x = 0.5;   // 공이치기
-    add(new THREE.BoxGeometry(0.03, 0.09, 0.042), wood, 0, -0.01, 0.032).rotation.x = -0.3;   // 나무 손잡이
-    add(new THREE.BoxGeometry(0.034, 0.008, 0.046), brass, 0, -0.058, 0.044).rotation.x = -0.3; // 손잡이 밑 금속
-    add(new THREE.BoxGeometry(0.012, 0.006, 0.07), steel, 0, 0.004, -0.008);         // 방아쇠 울 아래
-    add(new THREE.BoxGeometry(0.012, 0.034, 0.006), steel, 0, 0.02, -0.043);         // 방아쇠 울 앞
-    add(new THREE.BoxGeometry(0.005, 0.022, 0.006), brass, 0, 0.028, 0.0);           // 방아쇠
+    add(along(0.0115, 0.14), steel, 0, 0.064, -0.14);
+    add(along(0.0062, 0.09), steel, 0, 0.04, -0.115);
+    add(new THREE.BoxGeometry(0.006, 0.012, 0.008), steel, 0, 0.082, -0.205);
+    add(new THREE.BoxGeometry(0.008, 0.024, 0.01), steel, 0, 0.09, 0.052).rotation.x = 0.5;
+    add(new THREE.BoxGeometry(0.03, 0.09, 0.042), wood, 0, -0.01, 0.032).rotation.x = -0.3;
+    add(new THREE.BoxGeometry(0.034, 0.008, 0.046), brass, 0, -0.058, 0.044).rotation.x = -0.3;
+    add(new THREE.BoxGeometry(0.012, 0.006, 0.07), steel, 0, 0.004, -0.008);
+    add(new THREE.BoxGeometry(0.012, 0.034, 0.006), steel, 0, 0.02, -0.043);
+    add(new THREE.BoxGeometry(0.005, 0.022, 0.006), brass, 0, 0.028, 0.0);
     return { g, mats: [steel, wood, dark, brass] };
   }
 
+  makeGun() {
+    const { g, mats } = this.gunMesh();
+    const body = new CANNON.Body({ mass: 0.5, collisionFilterGroup: G_OBJ, collisionFilterMask: G_OBJ | G_STATIC | G_HAND, linearDamping: 0.05, angularDamping: 0.2 });
+    body.addShape(new CANNON.Box(new CANNON.Vec3(0.014, 0.03, 0.07)), new CANNON.Vec3(0, 0.055, -0.01));
+    body.addShape(new CANNON.Box(new CANNON.Vec3(0.012, 0.012, 0.07)), new CANNON.Vec3(0, 0.064, -0.14));
+    body.addShape(new CANNON.Box(new CANNON.Vec3(0.016, 0.047, 0.022)), new CANNON.Vec3(0, -0.01, 0.03));
+    const o = { body, mesh: g, mats, ext: 0.07, aim: true, kind: 'gun' };
+    this.homeAt(o, this.spot.x, this.spot.y, this.spot.z, 0, 0.25, Math.PI / 2);
+    this.addObj(o);
+    this.gun = o;
+    return o;
+  }
+
+  buildRange() {
+    this.makeGun();
+    const shelfTop = -0.14, sz = -1.15;
+    this.addStatic(new CANNON.Box(new CANNON.Vec3(0.5, 0.02, 0.08)), 0, shelfTop - 0.02, sz,
+      new THREE.Mesh(new THREE.BoxGeometry(1, 0.04, 0.16), MT(0x8a6a44)));
+    const cols = [0xe84a4a, 0xf2c14e, 0x4a9be8, 0x58c46a, 0xd04a7a, 0xb069d8];
+    this.rs = { shelfTop, down: 0, t0: this.t, done: false, cans: [] };
+    cols.forEach((c, i) => {
+      const body = new CANNON.Body({ mass: 0.15, shape: new CANNON.Cylinder(0.04, 0.04, 0.11, 12), collisionFilterGroup: G_OBJ, collisionFilterMask: G_OBJ | G_STATIC });
+      const mat = MT(c, { metalness: 0.4, roughness: 0.35 });
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.11, 20), mat);
+      const o = { body, mesh, mats: [mat], ext: 0.05, kind: 'can', local: true, noGrab: true, down: false };
+      this.homeAt(o, (i - 2.5) * 0.13, shelfTop + 0.056, sz);
+      this.addObj(o); this.rs.cans.push(o);
+    });
+  }
+
+  buildToys() {
+    const defs = [
+      ['ball', 0.035, 0xe84a4a, -0.22, -0.5], ['ball', 0.03, 0x4a9be8, -0.1, -0.45], ['ball', 0.04, 0x58c46a, 0.08, -0.52], ['ball', 0.028, 0xf2c14e, 0.22, -0.46],
+      ['block', [0.028, 0.028, 0.028], 0xb069d8, -0.2, -0.7], ['block', [0.04, 0.02, 0.025], 0xe8884a, -0.05, -0.72], ['block', [0.025, 0.04, 0.025], 0x4ac8c8, 0.1, -0.7], ['block', [0.03, 0.03, 0.03], 0xd8d84a, 0.24, -0.74],
+      ['cup', 0, 0x4a9be8, -0.28, -0.6], ['cup', 0, 0xd04a7a, 0.28, -0.6], ['spinner', 0, 0xffffff, 0, -0.6]
+    ];
+    defs.forEach(([k, s, c, x, z], i) => {
+      let body, mesh, ext, hy;
+      const mat = MT(c, k === 'spinner' ? { metalness: 0.5, roughness: 0.3 } : {});
+      if (k === 'ball') {
+        body = new CANNON.Body({ mass: 0.08, shape: new CANNON.Sphere(s), material: this.mBall, linearDamping: 0.1, angularDamping: 0.2 });
+        mesh = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 16), mat); ext = s; hy = s;
+      } else if (k === 'block') {
+        body = new CANNON.Body({ mass: 0.12, shape: new CANNON.Box(new CANNON.Vec3(...s)), angularDamping: 0.2 });
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(s[0] * 2, s[1] * 2, s[2] * 2), mat); ext = Math.max(...s); hy = s[1];
+      } else if (k === 'cup') {
+        body = new CANNON.Body({ mass: 0.06, shape: new CANNON.Cylinder(0.036, 0.028, 0.08, 12), angularDamping: 0.2 });
+        mat.side = THREE.DoubleSide;
+        mesh = new THREE.Group();
+        mesh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.028, 0.08, 24, 1, true), mat));
+        const bot = new THREE.Mesh(new THREE.CircleGeometry(0.028, 20).rotateX(-Math.PI / 2), mat); bot.position.y = -0.039; mesh.add(bot);
+        ext = 0.045; hy = 0.04;
+      } else {
+        body = new CANNON.Body({ mass: 0.04, shape: new CANNON.Cylinder(0.045, 0.045, 0.012, 12), angularDamping: 0.01 });
+        mesh = new THREE.Group();
+        const bm = MT(0x3a3f4a, { metalness: 0.6, roughness: 0.3 });
+        mesh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 20), bm));
+        [0, 1, 2].forEach(n => { const a = n * Math.PI * 2 / 3; const l = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.01, 20), mat); l.position.set(Math.cos(a) * 0.028, 0, Math.sin(a) * 0.028); mesh.add(l); });
+        ext = 0.05; hy = 0.007;
+      }
+      body.collisionFilterGroup = G_OBJ; body.collisionFilterMask = G_OBJ | G_STATIC | G_HAND;
+      const o = { body, mesh, mats: [mat], ext, kind: k, shared: true, spin: k === 'spinner' };
+      this.homeAt(o, x, TABLE_Y + hy + 0.003, z, 0, i * 0.7, 0);
+      this.addObj(o);
+    });
+  }
+
+  buildChess() {
+    const SQ = 0.036, cz = -0.65, top = TABLE_Y + 0.008;
+    this.addStatic(new CANNON.Box(new CANNON.Vec3(SQ * 4 + 0.01, 0.004, SQ * 4 + 0.01)), 0, TABLE_Y + 0.004, cz, null);
+    const light = MT(0xe9d9b5, { roughness: 0.8 }), dk = MT(0x6b4a2f, { roughness: 0.8 }), edge = MT(0x3a2614, { roughness: 0.8 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(SQ * 8 + 0.02, 0.006, SQ * 8 + 0.02), edge); frame.position.set(0, TABLE_Y + 0.003, cz); this.scene.add(frame); this.extra.push(frame);
+    for (let f = 0; f < 8; f++) for (let r = 0; r < 8; r++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(SQ, 0.004, SQ), (f + r) % 2 === 0 ? dk : light);
+      m.position.set((f - 3.5) * SQ, TABLE_Y + 0.008 - 0.002 + 0.0005, cz + (3.5 - r) * SQ); this.scene.add(m); this.extra.push(m);
+    }
+    const prof = {
+      p: [[0, 0], [.013, 0], [.013, .004], [.007, .012], [.006, .02], [.01, .023], [.01, .028], [.006, .031], [0, .031]],
+      r: [[0, 0], [.014, 0], [.014, .005], [.01, .009], [.01, .03], [.015, .032], [.015, .04], [0, .04]],
+      n: [[0, 0], [.014, 0], [.014, .005], [.009, .012], [.008, .024], [0, .026]],
+      b: [[0, 0], [.014, 0], [.014, .005], [.007, .014], [.006, .03], [.011, .034], [.007, .046], [0, .05]],
+      q: [[0, 0], [.015, 0], [.015, .005], [.008, .015], [.007, .035], [.013, .04], [.01, .046], [.006, .052], [0, .058]],
+      k: [[0, 0], [.015, 0], [.015, .005], [.009, .015], [.008, .038], [.013, .043], [.009, .05], [0, .052]]
+    };
+    const H = { p: .031, r: .04, n: .045, b: .05, q: .058, k: .066 };
+    const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+    [0, 1].forEach(side => {
+      const mat = MT(side === 0 ? 0xf3ead8 : 0x2b2b32, { roughness: 0.45 });
+      const rows = side === 0 ? [0, 1] : [7, 6];
+      for (let f = 0; f < 8; f++) [[rows[0], back[f]], [rows[1], 'p']].forEach(([r, t]) => {
+        const h = H[t];
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.LatheGeometry(prof[t].map(([a, b]) => new THREE.Vector2(a, b)), 14), mat); body.position.y = -h / 2; g.add(body);
+        if (t === 'n') { const hd = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.024, 0.028), mat); hd.position.set(0, 0.012, 0.004 * (side ? -1 : 1)); hd.rotation.x = 0.5 * (side ? -1 : 1); g.add(hd); }
+        if (t === 'k') { const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.016, 0.004), mat), c2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.004), mat); c1.position.y = c2.position.y = h / 2 + 0.006; c2.position.y += 0.002; g.add(c1, c2); }
+        const b = new CANNON.Body({ mass: 0.03, shape: new CANNON.Cylinder(0.014, 0.014, h, 8), linearDamping: 0.6, angularDamping: 0.9, fixedRotation: true, collisionFilterGroup: G_OBJ, collisionFilterMask: G_OBJ | G_STATIC | G_HAND });
+        b.updateMassProperties();
+        const o = { body: b, mesh: g, mats: [mat], ext: 0.022, kind: 'piece', shared: true, upright: true };
+        this.homeAt(o, (f - 3.5) * SQ, top + h / 2 + 0.001, cz + (3.5 - r) * SQ);
+        this.addObj(o);
+      });
+    });
+  }
+
+  buildFish() {
+    const cz = -0.65, R = 0.22, py = TABLE_Y + 0.006;
+    const water = new THREE.Mesh(new THREE.CircleGeometry(R, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a7fd0, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.88 }));
+    water.position.set(0, py, cz); this.scene.add(water); this.extra.push(water);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.008, 8, 48).rotateX(Math.PI / 2), MT(0x8a8f99)); rim.position.set(0, py, cz); this.scene.add(rim); this.extra.push(rim);
+    // 낚싯대 (-Z 쪽이 끝)
+    const rm = MT(0x2d2d32), gm = MT(0x9b6a3a);
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.009, 0.5, 10).rotateX(Math.PI / 2), rm); g.add(shaft);
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 12).rotateX(Math.PI / 2), gm); grip.position.z = 0.19; g.add(grip);
+    const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.014, 14).rotateZ(Math.PI / 2), MT(0xc9ccd4, { metalness: 0.7 })); reel.position.set(0.018, -0.012, 0.13); g.add(reel);
+    const body = new CANNON.Body({ mass: 0.12, shape: new CANNON.Box(new CANNON.Vec3(0.012, 0.012, 0.25)), angularDamping: 0.3, collisionFilterGroup: G_OBJ, collisionFilterMask: G_OBJ | G_STATIC | G_HAND });
+    const rod = { body, mesh: g, mats: [rm, gm], ext: 0.2, kind: 'rod', local: true };
+    this.homeAt(rod, 0.16, TABLE_Y + 0.02, -0.42, 0, 0.5, 0);
+    this.addObj(rod);
+    // 낚싯줄 + 바늘
+    const hook = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), MT(0xdddddd, { metalness: 0.8 })); this.scene.add(hook); this.extra.push(hook);
+    const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xffffff })); line.frustumCulled = false; this.scene.add(line); this.extra.push(line);
+    const fishes = [];
+    for (let i = 0; i < 4; i++) {
+      const fm = MT(i % 2 ? 0xff8a3d : 0xffb347, { roughness: 0.4 });
+      const f = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.022, 14, 10).scale(1.8, 0.8, 0.8), fm), tl = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.03, 10).rotateZ(Math.PI / 2), fm);
+      tl.position.x = -0.045; f.add(b, tl);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.004, 6, 6), MT(0x111111)); eye.position.set(0.03, 0.008, 0.014); f.add(eye);
+      this.scene.add(f); this.extra.push(f);
+      fishes.push({ m: f, a: i * 1.6, r: 0.07 + 0.035 * i, w: (i % 2 ? -1 : 1) * (0.5 + 0.12 * i), state: 'swim', t: 0 });
+    }
+    this.fish = { cx: 0, cz, R, py, fishes, hook, line, hp: new THREE.Vector3(0.16, TABLE_Y + 0.1, -0.42), hist: [], bite: null, cool: 0, score: 0, goal: 5, done: false };
+  }
+
   place(o) {
-    o.body.position.set(this.spot.x, this.spot.y, this.spot.z);
+    o.body.position.set(o.home.p.x, o.home.p.y, o.home.p.z);
+    o.body.quaternion.set(o.home.q.x, o.home.q.y, o.home.q.z, o.home.q.w);
     o.body.velocity.set(0, 0, 0);
     o.body.angularVelocity.set(0, 0, 0);
-    // 옆으로 눕혀서 탁자에 놓기 (손잡이가 내 쪽)
-    o.body.quaternion.setFromEuler(0, 0.25, Math.PI / 2);
     o.body.collisionFilterMask = G_OBJ | G_STATIC | G_HAND;
+    if (o.kind === 'can') o.body.collisionFilterMask = G_OBJ | G_STATIC;
     o.body.wakeUp();
+    o.mesh.position.copy(o.home.p); o.mesh.quaternion.copy(o.home.q);
+    o.down = false;
   }
 
   reset() {
     this.hands.forEach(h => { if (h.grabbed) { h.grabbed.held = null; h.grabbed = null; } });
-    this.objs.forEach(o => this.place(o));
+    this.objs.forEach(o => { this.setDynamic(o); this.place(o); });
+    if (this.rs) { this.rs.down = 0; this.rs.done = false; this.rs.t0 = this.t; }
+    if (this.fish) { this.fish.score = 0; this.fish.done = false; this.fish.bite = null; this.fish.fishes.forEach(f => { f.state = 'swim'; }); }
+    this.initOwners();
+  }
+
+  // ---------- 멀티: 물건 주인 (잡거나 건드린 사람이 계산해서 알려줘) ----------
+  initOwners() {
+    this.objs.forEach(o => {
+      if (!o.shared || !this.netOn) { o.owner = 'me'; if (!o.held) this.setDynamic(o); return; }
+      if (this.isHost) { o.owner = 'me'; this.setDynamic(o); }
+      else { o.owner = 'them'; o.rxT = this.t - 10; o.tgt = { p: o.home.p.clone(), q: o.home.q.clone() }; this.setRemote(o); }
+    });
+  }
+  setRemote(o) {
+    if (o.held) this.release(o.held, false);
+    o.body.type = CANNON.Body.KINEMATIC; o.body.mass = 0; o.body.updateMassProperties();
+    o.body.velocity.set(0, 0, 0); o.body.angularVelocity.set(0, 0, 0);
+    o.body.collisionFilterMask = G_OBJ | G_STATIC;
+  }
+  setDynamic(o) {
+    if (o.body.type !== CANNON.Body.DYNAMIC) { o.body.type = CANNON.Body.DYNAMIC; o.body.mass = o.mass; o.body.updateMassProperties(); }
+    o.body.collisionFilterMask = G_OBJ | G_STATIC | G_HAND;
+    o.body.wakeUp();
+  }
+  claim(o) {
+    if (!o.shared || !this.netOn || o.owner === 'me') return;
+    o.owner = 'me'; this.setDynamic(o);
+    if (this.onClaim) this.onClaim(o);
+  }
+  remoteClaim(id) {
+    const o = this.objs[id]; if (!o || !o.shared) return;
+    if (o.owner === 'me' && this.isHost && o.held) return;   // 방장이 쥐고 있으면 방장 우선
+    o.owner = 'them'; o.rxT = this.t;
+    if (!o.tgt) o.tgt = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+    o.tgt.p.set(o.body.position.x, o.body.position.y, o.body.position.z); o.tgt.q.set(o.body.quaternion.x, o.body.quaternion.y, o.body.quaternion.z, o.body.quaternion.w);
+    this.setRemote(o);
+  }
+  collectPoses() {
+    const out = [], r = x => Math.round(x * 10000) / 10000;
+    for (const o of this.objs) {
+      if (!o.shared || o.owner !== 'me') continue;
+      const b = o.body, asleep = b.sleepState === CANNON.Body.SLEEPING;
+      if (asleep && o.sentRest) continue;
+      out.push([o.id, r(b.position.x), r(b.position.y), r(b.position.z), r(b.quaternion.x), r(b.quaternion.y), r(b.quaternion.z), r(b.quaternion.w)]);
+      o.sentRest = asleep && !o.held;
+      if (o.sentRest) o.owner = 'none';
+    }
+    return out;
+  }
+  applyPoses(list) {
+    for (const a of list) {
+      const o = this.objs[a[0]]; if (!o || !o.shared) continue;
+      if (o.owner === 'me' && this.isHost) continue;
+      o.owner = 'them'; o.rxT = this.t;
+      o.tgt = { p: netPos(new THREE.Vector3(a[1], a[2], a[3])), q: new THREE.Quaternion(0, 1, 0, 0).multiply(new THREE.Quaternion(a[4], a[5], a[6], a[7])) };
+      if (o.body.type !== CANNON.Body.KINEMATIC || o.held) this.setRemote(o);
+    }
   }
 
   nearest(anchor, reach) {
     let best = null, bd = 1e9;
     for (const o of this.objs) {
-      if (o.held) continue;
+      if (o.held || o.noGrab) continue;
+      if (o.owner === 'them' && this.t - o.rxT < 0.5) continue;   // 친구가 쥐고 있는 건 못 집음
       const d = o.body.position.distanceTo(anchor) - o.ext;
       if (d < reach && d < bd) { bd = d; best = o; }
     }
     return best;
   }
 
-  // info = { palm, tips[5], grip, pinch, pinchPt, fwd, up }  (null = 손 안 보임)
+  handFrame(info) {
+    const f = info.fwd, t = info.up.clone().addScaledVector(f, -info.up.dot(f)).normalize();
+    const z = f.clone().negate(), x = new THREE.Vector3().crossVectors(t, z);
+    _bm2.makeBasis(x, t, z);
+    return { q: new THREE.Quaternion().setFromRotationMatrix(_bm2), t };
+  }
+
+  // info = { palm, tips[5], grip, pinch, pinchPt, fwd, up, idx }  (null = 손 안 보임)
   updateHand(i, info, dt, edge) {
     const h = this.hands[i];
     if (!info) {
@@ -497,34 +740,45 @@ class Game {
     const closing = info.grip < (h.grabbed ? 1.0 : 0.85) || info.pinch < (h.grabbed ? 0.5 : 0.3);
     h.closeN = closing ? h.closeN + 1 : 0;
     if (!h.grabbed && h.closeN >= 2) {
-      const o = this.nearest(info.palm, 0.06) || this.nearest(info.pinchPt, 0.06);
+      const pinching = info.pinch < 0.3;
+      const a = pinching ? info.pinchPt : info.palm, b = pinching ? info.palm : info.pinchPt;
+      const o = this.nearest(a, 0.06) || this.nearest(b, 0.06);
       if (o) {
+        this.claim(o);
         h.grabbed = o; o.held = h;
         h.hold.set(o.body.position.x, o.body.position.y, o.body.position.z);
         h.holdQ.set(o.body.quaternion.x, o.body.quaternion.y, o.body.quaternion.z, o.body.quaternion.w);
+        const fr = this.handFrame(info);
+        h.relQ.copy(fr.q).invert().multiply(h.holdQ);                      // 손 기준 물건 방향
+        h.relP.copy(h.hold).sub(info.palm).applyQuaternion(fr.q.clone().invert());   // 손 기준 물건 위치
         o.body.collisionFilterMask = G_STATIC;
+        o.body.allowSleep = false;
         o.body.velocity.set(0, 0, 0);
+        o.sentRest = false;
       }
     }
     if (h.grabbed) {
       if (info.idx > 0.8) h.armed = true;
       else if (h.armed && info.idx < 0.55) {
         h.armed = false;
-        if (this.t - this.lastShot > 0.45 && this.onFire) { this.lastShot = this.t; this.onFire(h); }
+        if (this.gun && h.grabbed === this.gun && this.t - this.lastShot > 0.45 && this.onFire) { this.lastShot = this.t; this.onFire(h); }
       }
     } else h.armed = false;
     if (h.grabbed) {
       h.openN = closing ? 0 : h.openN + 1;
       if (h.openN >= 3) { h.openN = 0; this.release(h, true); return; }
-      // 손 방향에 맞춰 총 돌리기: 총구 = 손목→손가락뿌리 방향, 총 위쪽 = 엄지 쪽
-      const f = info.fwd, t = info.up.clone().addScaledVector(f, -info.up.dot(f)).normalize();
-      const z = f.clone().negate(), x = new THREE.Vector3().crossVectors(t, z);
-      _bm2.makeBasis(x, t, z);
-      const q = new THREE.Quaternion().setFromRotationMatrix(_bm2);
-      h.holdQ.slerp(q, 0.5);
-      const target = info.palm.clone().addScaledVector(t, 0.01);
-      h.hold.lerp(target, 0.45);
-      h.hold.y = Math.max(h.hold.y, TABLE_Y + 0.03);
+      const o = h.grabbed, fr = this.handFrame(info);
+      if (o.aim) {
+        // 총: 총구 = 손목→손가락뿌리 방향
+        h.holdQ.slerp(fr.q, 0.5);
+        h.hold.lerp(info.palm.clone().addScaledVector(fr.t, 0.01), 0.45);
+      } else {
+        let q = fr.q.clone().multiply(h.relQ);
+        if (o.upright) q = yawOnly(q);
+        h.holdQ.slerp(q, 0.5);
+        h.hold.lerp(info.palm.clone().add(h.relP.clone().applyQuaternion(fr.q)), 0.45);
+      }
+      h.hold.y = Math.max(h.hold.y, TABLE_Y + 0.02);
     }
   }
 
@@ -538,9 +792,12 @@ class Game {
       if (dt > 0.05) v.subVectors(b.p, a.p).divideScalar(dt);
       if (v.length() > 4) v.setLength(4);
     }
+    if (o.upright) { v.multiplyScalar(0.3); const y = yawOnly(new THREE.Quaternion(o.body.quaternion.x, o.body.quaternion.y, o.body.quaternion.z, o.body.quaternion.w)); o.body.quaternion.set(y.x, y.y, y.z, y.w); }
     o.body.velocity.set(v.x, v.y, v.z);
-    o.body.angularVelocity.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
+    if (o.spin) o.body.angularVelocity.set(0, (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 8), 0);
+    else if (!o.upright) o.body.angularVelocity.set((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
     o.body.collisionFilterMask = G_OBJ | G_STATIC | G_HAND;
+    o.body.allowSleep = true;
     o.body.wakeUp();
     o.held = null; h.grabbed = null;
   }
@@ -566,15 +823,55 @@ class Game {
     }
   }
 
+  muzzle() {
+    const m = this.gun.mesh; m.updateMatrixWorld(true);
+    return { o: m.localToWorld(new THREE.Vector3(0, 0.064, -0.215)), d: new THREE.Vector3(0, 0, -1).applyQuaternion(m.quaternion).normalize() };
+  }
+
+  // 사격장: 총알 선이 캔 근처를 지나가면 맞은 걸로 (조금 넉넉하게)
+  shoot(m) {
+    if (!this.rs) return null;
+    let best = null, bt = 1e9;
+    for (const o of this.rs.cans) {
+      if (o.down) continue;
+      const v = new THREE.Vector3(o.body.position.x, o.body.position.y, o.body.position.z).sub(m.o);
+      const t = v.dot(m.d);
+      if (t < 0.05 || t > 4) continue;
+      if (v.clone().addScaledVector(m.d, -t).length() < 0.1 && t < bt) { bt = t; best = o; }
+    }
+    if (best) {
+      best.body.wakeUp();
+      best.body.applyImpulse(new CANNON.Vec3(m.d.x * 0.3, m.d.y * 0.3 + 0.05, m.d.z * 0.3), new CANNON.Vec3(0, 0.03, 0));
+    }
+    return best;
+  }
+
   step(dt) {
     this.t += dt;
+    // 친구가 주인인 물건은 받은 위치로 따라가기 (한참 소식 없으면 가만히 놓인 걸로 보고 내가 주인 없는 물건으로)
+    for (const o of this.objs) {
+      if (o.owner !== 'them') continue;
+      if (this.t - o.rxT > 0.6) {
+        o.owner = 'none'; this.setDynamic(o);
+        o.body.position.set(o.tgt.p.x, o.tgt.p.y, o.tgt.p.z); o.body.quaternion.set(o.tgt.q.x, o.tgt.q.y, o.tgt.q.z, o.tgt.q.w);
+        o.body.velocity.set(0, 0, 0); o.body.angularVelocity.set(0, 0, 0); o.body.sleep(); continue;
+      }
+      const b = o.body, T = o.tgt;
+      b.position.x += (T.p.x - b.position.x) * 0.5; b.position.y += (T.p.y - b.position.y) * 0.5; b.position.z += (T.p.z - b.position.z) * 0.5;
+      const q = new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).slerp(T.q, 0.5);
+      b.quaternion.set(q.x, q.y, q.z, q.w);
+    }
     this.world.step(FIXED, dt, 3);
     this.hands.forEach(h => h.bodies.forEach(b => b.velocity.set(0, 0, 0)));
     for (const o of this.objs) {
       const p = o.body.position, q = o.body.quaternion;
       o.mesh.position.set(p.x, p.y, p.z);
       o.mesh.quaternion.set(q.x, q.y, q.z, q.w);
-      if (!o.held && (p.y < TABLE_Y - 0.4 || p.length() > 3)) this.place(o);
+      if (o.owner === 'me' || o.owner === 'none') {
+        if (!o.held && o.kind !== 'can' && (p.y < TABLE_Y - 0.4 || p.length() > 3)) { this.setDynamic(o); this.place(o); if (o.shared) { this.claim(o); } }
+        // 가만히 놓인 물건을 내가 건드려서 움직이면 내가 주인
+        else if (o.owner === 'none' && !o.held && o.body.sleepState !== CANNON.Body.SLEEPING && o.body.velocity.length() > 0.12) this.claim(o);
+      }
     }
     // 잡을 수 있으면 살짝 빛나게
     const hint = new Set();
@@ -587,10 +884,70 @@ class Game {
       const v = o.held ? 0.25 : hint.has(o) ? 0.2 : 0;
       o.mats.forEach(m => { m.emissive.setHex(o.held ? 0x335577 : 0x446688); m.emissiveIntensity = v; });
     }
+    if (this.rs) this.rangeTick();
+    if (this.fish) this.fishTick(dt);
+  }
+
+  rangeTick() {
+    const rs = this.rs; let n = 0;
+    for (const c of rs.cans) {
+      const q = c.body.quaternion, upY = 1 - 2 * (q.x * q.x + q.z * q.z);
+      if (!c.down && (c.body.position.y < rs.shelfTop - 0.02 || upY < 0.4)) c.down = true;
+      if (c.down) n++;
+    }
+    rs.down = n;
+    if (n >= rs.cans.length && !rs.done) { rs.done = true; rs.ms = (this.t - rs.t0) * 1000; if (this.onLevelWin) this.onLevelWin('range', rs.ms); }
+  }
+
+  fishTick(dt) {
+    const F = this.fish, rod = this.objs[0];
+    const tip = rod.mesh.localToWorld(new THREE.Vector3(0, 0, -0.27));
+    F.hist.push({ t: this.t, y: tip.y }); while (F.hist.length > 2 && this.t - F.hist[0].t > 0.5) F.hist.shift();
+    const k = Math.min(1, dt * 8);
+    F.hp.x += (tip.x - F.hp.x) * k; F.hp.z += (tip.z - F.hp.z) * k;
+    F.hp.y = Math.max(tip.y - 0.2, TABLE_Y + 0.004);
+    const inPond = Math.hypot(F.hp.x - F.cx, F.hp.z - F.cz) < F.R - 0.02, inWater = inPond && F.hp.y < F.py + 0.03;
+    F.cool -= dt;
+    let bite = F.bite;
+    for (const f of F.fishes) {
+      if (f.state === 'swim') {
+        f.a += f.w * dt;
+        f.m.position.set(F.cx + Math.cos(f.a) * f.r, F.py + 0.012, F.cz + Math.sin(f.a) * f.r);
+        const sg = Math.sign(f.w);
+        f.m.rotation.y = Math.atan2(-sg * Math.cos(f.a), -sg * Math.sin(f.a));
+        if (inWater && !bite && F.cool <= 0 && Math.hypot(f.m.position.x - F.hp.x, f.m.position.z - F.hp.z) < 0.07) {
+          f.state = 'bite'; f.t = 0; F.bite = bite = f; if (this.onBite) this.onBite();
+        }
+      } else if (f.state === 'bite') {
+        f.t += dt;
+        f.m.position.x += (F.hp.x - f.m.position.x) * 0.2; f.m.position.z += (F.hp.z - f.m.position.z) * 0.2;
+        f.m.position.y = F.py + 0.012 + Math.sin(f.t * 40) * 0.004;
+        F.hp.y += Math.sin(f.t * 45) * 0.006;
+        // 확 들어올리면 낚음 (0.25초 안에 손끝이 8cm 이상 올라감)
+        const old = F.hist.find(e => this.t - e.t < 0.3);
+        if (old && tip.y - old.y > 0.08 && f.t > 0.08) { f.state = 'caught'; f.t = 0; F.bite = null; F.score++; if (F.score >= F.goal && !F.done) { F.done = true; if (this.onLevelWin) this.onLevelWin('fish', F.score); } }
+        else if (f.t > 1.8) { f.state = 'swim'; F.bite = null; F.cool = 1.2; }
+      } else if (f.state === 'caught') {
+        f.t += dt; f.m.position.set(F.hp.x, F.hp.y - 0.02, F.hp.z); f.m.rotation.set(0, f.t * 6, Math.PI / 2);
+        if (f.t > 0.9) { f.state = 'swim'; f.a = Math.random() * 6.28; F.cool = 1.0; f.m.rotation.set(0, 0, 0); }
+      }
+    }
+    F.hook.position.copy(F.hp);
+    const pa = F.line.geometry.attributes.position; pa.setXYZ(0, tip.x, tip.y, tip.z); pa.setXYZ(1, F.hp.x, F.hp.y, F.hp.z); pa.needsUpdate = true;
+  }
+
+  hudText() {
+    if (this.rs) return '🎯 쓰러뜨린 캔 ' + this.rs.down + '/' + this.rs.cans.length;
+    if (this.fish) return '🐟 ' + this.fish.score + '/' + this.fish.goal + (this.fish.bite ? '  입질!! 확 당겨!' : '');
+    return '';
   }
 
   statusText() {
-    return this.hands.some(x => x.grabbed) ? '🔫 쥐었어! 검지를 펴고 → 확 당겨서 발사' : '';
+    if (!this.hands.some(x => x.grabbed)) return '';
+    const o = this.hands.find(x => x.grabbed).grabbed;
+    if (o.kind === 'gun') return this.level === 'range' ? '🔫 쥐었어! 캔을 향해 검지 폈다가 확 접어' : '🔫 쥐었어! 검지를 펴고 → 확 당겨서 발사';
+    if (o.kind === 'rod') return '🎣 낚싯대! 바늘을 물에 담그고, 입질 오면 확 들어올려';
+    return '✊ 쥐었어! 펴면 놓여';
   }
 }
 // ==GAME_END==
@@ -671,7 +1028,8 @@ function netAttach(c, role) {
     await netEnsureRemotes();
     net.avatar.visible = true;
     $('mp').style.display = 'none';
-    duel.score = [0, 0]; newRound('🔫 결투 시작! 먼저 맞추면 이겨');
+    game.netOn = true; game.isHost = role === 'host'; lv.score = [0, 0]; duel.score = [0, 0];
+    if (role === 'host') startLevel(game.level); else game.reset();
   });
   c.on('data', m => {
     if (!m) return;
@@ -692,8 +1050,16 @@ function netAttach(c, role) {
     } else if (m.t === 's') {
       const o = netPos(new THREE.Vector3(m.o[0], m.o[1], m.o[2])), d = netDir(new THREE.Vector3(m.d[0], m.d[1], m.d[2]));
       shotFx(o, d, 0xff5533);
-      if (duel.state === 'play' && hitTest(o, d)) iDied();
+      if (duel.state === 'play' && game && game.level === 'duel' && hitTest(o, d)) iDied();
     } else if (m.t === 'd') opponentDied();
+    else if (m.t === 'p') partyMsg(m);
+    else if (m.t === 'o' && game) { if (m.c !== undefined) game.remoteClaim(m.c); if (m.a) game.applyPoses(m.a); }
+    else if (m.t === 'lv' && game) {
+      if (m.k === 'load') startLevel(m.l, true);
+      else if (m.k === 'want') { if (net.role !== 'guest') startLevel(m.l); }
+      else if (m.k === 'win') levelLost();
+      else if (m.k === 'reset') game.reset();
+    }
   });
   const bye = () => {
     if (net.conn !== c) return;
@@ -701,8 +1067,9 @@ function netAttach(c, role) {
     net.remotes.forEach(r => { r.tgt = null; r.hide(); });
     if (net.rgun) net.rgun.visible = false;
     if (net.avatar) net.avatar.visible = false;
-    net.stat = '👥 연결이 끊겼어';
+    net.stat = '👥 연결이 끊겼어'; partyStop(); banner('', 0);
     duel.state = 'play'; banner('', 0);
+    if (game) { game.netOn = false; game.isHost = true; game.initOwners(); }
     setStatus('👥 친구가 나갔어');
   };
   c.on('close', bye); c.on('error', bye);
@@ -764,8 +1131,11 @@ function netTick(fdt) {
   const now = performance.now();
   if (net.conn && net.conn.open && game && now - net.lastGun > 33) {
     net.lastGun = now;
-    const m = game.gun.mesh, r = x => Math.round(x * 10000) / 10000;
-    net.conn.send({ t: 'g', p: [m.position.x, m.position.y, m.position.z].map(r), q: [m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w].map(r) });
+    if (game.gun) {
+      const m = game.gun.mesh, r = x => Math.round(x * 10000) / 10000;
+      net.conn.send({ t: 'g', p: [m.position.x, m.position.y, m.position.z].map(r), q: [m.quaternion.x, m.quaternion.y, m.quaternion.z, m.quaternion.w].map(r) });
+    }
+    if (game.netOn) { const a = game.collectPoses(); if (a.length) net.conn.send({ t: 'o', a }); }
   }
   if (net.rgun && net.rgunT) { net.rgun.position.lerp(net.rgunT.p, 0.5); net.rgun.quaternion.slerp(net.rgunT.q, 0.5); }
   net.remotes.forEach(r => {
@@ -832,14 +1202,138 @@ function fxTick(dt) {
     if (f.t > 0.25) { scene.remove(f.line, f.flash); f.line.geometry.dispose(); fx.splice(i, 1); }
   }
 }
+const LEVEL_NAME = { duel: '🔫 리볼버 결투', range: '🎯 사격장', toys: '🏠 장난감 방', chess: '♟ 체스판', fish: '🎣 낚시' };
+const lv = { over: false, score: [0, 0] };
+function startLevel(l, fromNet) {
+  if (!fromNet && net.role === 'guest' && net.conn) { net.conn.send({ t: 'lv', k: 'want', l }); $('gmMsg').textContent = '방장한테 부탁했어…'; return; }
+  partyStop(); duel.state = 'play'; duel.lost = false; lv.over = false; lv.score = [0, 0]; if (l === 'duel') duel.score = [0, 0];
+  game.loadLevel(l);
+  if (net.rgun) net.rgun.visible = false;
+  if (!fromNet && net.conn && net.conn.open) net.conn.send({ t: 'lv', k: 'load', l });
+  banner(LEVEL_NAME[l] + '!', 1600);
+}
+function levelRestart() { setTimeout(() => { lv.over = false; if (game) game.reset(); banner('다시 시작!', 1200); }, 3500); }
+function levelDone(kind, v) {
+  if (lv.over) return; lv.over = true;
+  const multi = net.conn && net.conn.open, txt = kind === 'range' ? '⏱ ' + (v / 1000).toFixed(1) + '초' : '🐟 ' + v + '마리';
+  if (multi) { lv.score[0]++; net.conn.send({ t: 'lv', k: 'win' }); }
+  banner((multi ? '🏆 내가 먼저 끝냈어!\n' : '🎉 다 했어!\n') + txt + (multi ? '\n승 ' + lv.score[0] + ' · 패 ' + lv.score[1] : ''), 0);
+  levelRestart();
+}
+function levelLost() {
+  if (lv.over) return; lv.over = true; lv.score[1]++;
+  banner('💥 친구가 먼저 끝냈어…\n승 ' + lv.score[0] + ' · 패 ' + lv.score[1], 0);
+  levelRestart();
+}
 function fire() {
-  if (!game || duel.state !== 'play') return;
+  if (!game || !game.gun || duel.state !== 'play' || party.mode || lv.over) return;
   const m = game.muzzle();
   shotFx(m.o, m.d, 0xffd27a); bang();
   if (navigator.vibrate) navigator.vibrate(40);
-  if (net.conn && net.conn.open) net.conn.send({ t: 's', o: [m.o.x, m.o.y, m.o.z].map(v => Math.round(v * 1000) / 1000), d: [m.d.x, m.d.y, m.d.z].map(v => Math.round(v * 1000) / 1000) });
+  if (game.level === 'range') game.shoot(m);
+  else if (net.conn && net.conn.open) net.conn.send({ t: 's', o: [m.o.x, m.o.y, m.o.z].map(v => Math.round(v * 1000) / 1000), d: [m.d.x, m.d.y, m.d.z].map(v => Math.round(v * 1000) / 1000) });
 }
 // ==NET_END==
+
+// ---------- 놀이 (가위바위보 / 번개 반응 / 손가락 숫자) ----------
+const party = { mode: null, rid: 0, score: [0, 0], mine: undefined, theirs: undefined, st: 'idle', goT: 0, p: null, hist: [], timers: [], waitT: 0, armed: false };
+const PMODE = { rps: '✌️ 가위바위보', react: '⚡ 번개 반응', count: '🖐 손가락 숫자' };
+const RPS = { r: '✊', p: '🖐', s: '✌️' };
+const FIN = [[8, 5], [12, 9], [16, 13], [20, 17]];   // [손끝, 손가락 뿌리]
+// 지금 보이는 손에서 펴진 손가락 수 (엄지 제외). tot = 양손 합, one = 첫 손
+function fingerRead() {
+  let tot = 0, one = null, any = false;
+  for (const k of [0, 1]) {
+    const h = hands[k]; if (!h || !h.has) continue;
+    any = true; const R = h.rel;
+    const c = FIN.filter(([t, m]) => R[t].distanceTo(R[0]) > 1.5 * R[m].distanceTo(R[0])).length;
+    tot += c; if (one === null) one = c;
+  }
+  return { any, tot, one };
+}
+const gestureOf = c => c === null ? null : c <= 1 ? 'r' : c === 2 ? 's' : 'p';
+const pSend = o => { if (net.conn && net.conn.open) net.conn.send(Object.assign({ t: 'p' }, o)); };
+const pLater = (ms, fn) => { const id = setTimeout(fn, ms); party.timers.push(id); };
+function partyStop() { party.timers.forEach(clearTimeout); party.timers = []; clearTimeout(party.waitT); party.mode = null; party.st = 'idle'; }
+function startMode(m) {
+  if (m === 'duel') {
+    pSend({ k: 'mode', m }); partyStop(); banner('🔫 결투 모드!', 1800); duel.score = [0, 0]; newRound('🔫 결투 시작!'); return;
+  }
+  if (net.role === 'guest' && net.conn) { pSend({ k: 'want', m }); $('gmMsg').textContent = '방장한테 부탁했어…'; return; }
+  partyStop(); party.mode = m; party.score = [0, 0];
+  pSend({ k: 'mode', m }); partyRound();
+}
+function partyRound() {
+  const p = { id: party.rid + 1, mode: party.mode };
+  if (p.mode === 'react') p.d = 2000 + Math.random() * 3000;
+  if (p.mode === 'count') { p.d = 1500 + Math.random() * 1500; p.n = 1 + Math.floor(Math.random() * 8); }
+  pSend({ k: 'round', p }); runRound(p);
+}
+function runRound(p) {
+  party.timers.forEach(clearTimeout); party.timers = []; clearTimeout(party.waitT);
+  party.rid = p.id; party.mode = p.mode; party.p = p; party.mine = undefined; party.theirs = undefined; party.armed = false; party.st = 'wait';
+  if (p.mode === 'rps') {
+    banner('✌️ 가위…', 0); pLater(700, () => banner('✊ 바위…', 0)); pLater(1400, () => { banner('🖐 보!', 0); bang(); });
+    pLater(1900, () => { const now = performance.now(); const h = party.hist.filter(x => now - x.t < 500 && x.any).map(x => gestureOf(x.one)); const c = { r: 0, p: 0, s: 0 }; h.forEach(g => c[g]++); const best = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; finishMine(h.length ? best : null); });
+  } else if (p.mode === 'react') {
+    banner('⚡ 준비…\n손을 펴고 기다려', 0);
+    pLater(p.d, () => { party.st = 'go'; party.goT = performance.now(); banner('지금!! ✊ 주먹 쥐어!', 0); bang(); });
+  } else if (p.mode === 'count') {
+    banner('🖐 곧 숫자가 나와…\n손은 아래에', 0);
+    pLater(p.d, () => { party.st = 'go'; party.goT = performance.now(); banner('손가락 ' + p.n + '개!', 0); bang(); });
+  }
+}
+function finishMine(v) {
+  if (party.st === 'sent' || party.st === 'done' || party.mine !== undefined) return;
+  party.mine = v; party.st = 'sent';
+  pSend({ k: 'res', id: party.rid, v: party.mode === 'rps' ? v : (v === Infinity ? -1 : v) });
+  resolve();
+}
+function rpsWin(a, b) { if (a === b) return 0; if (a === null) return -1; if (b === null) return 1; return ({ r: 's', s: 'p', p: 'r' })[a] === b ? 1 : -1; }
+function msWin(a, b) { if (a === Infinity && b === Infinity) return 0; if (Math.abs(a - b) < 15) return 0; return a < b ? 1 : -1; }
+function resolve() {
+  if (party.mine === undefined || party.st === 'done') return;
+  const solo = !(net.conn && net.conn.open);
+  if (party.theirs === undefined) {
+    if (solo && party.mode === 'rps') party.theirs = ['r', 'p', 's'][Math.floor(Math.random() * 3)];   // 혼자면 컴퓨터
+    else if (solo) party.theirs = null;
+    else { if (!party.waitT) party.waitT = setTimeout(() => { if (party.theirs === undefined) { party.theirs = party.mode === 'rps' ? null : Infinity; resolve(); } }, 4000); return; }
+  }
+  party.st = 'done';
+  const a = party.mine, b = party.theirs, sec = x => x === Infinity || x === null ? '실패' : (x / 1000).toFixed(2) + '초';
+  let w, line;
+  if (party.mode === 'rps') { w = rpsWin(a, b); line = '나 ' + (a ? RPS[a] : '❓') + '  vs  ' + (solo ? '컴퓨터 ' : '친구 ') + (b ? RPS[b] : '❓'); }
+  else if (solo && party.mode) { w = a === Infinity ? -1 : 1; line = a === Infinity ? '앗! 실패 🙈' : '⏱ ' + sec(a); if (a === Infinity) w = -1; }
+  else { w = msWin(a, b); line = '나 ' + sec(a) + '  vs  친구 ' + sec(b); }
+  if (w > 0) party.score[0]++; else if (w < 0) party.score[1]++;
+  banner(line + '\n' + (w > 0 ? '🏆 이겼다!' : w < 0 ? '💥 졌다…' : '🤝 무승부') + '\n승 ' + party.score[0] + ' · 패 ' + party.score[1], 0);
+  if (net.role !== 'guest') pLater(3200, () => { if (party.mode) partyRound(); });
+}
+function partyMsg(m) {
+  if (m.k === 'mode') {
+    partyStop(); if (m.m === 'duel') { banner('🔫 결투 모드!', 1800); duel.score = [0, 0]; newRound('🔫 결투 시작!'); }
+    else { party.mode = m.m; party.score = [0, 0]; banner(PMODE[m.m] + ' 시작!', 1500); }
+  } else if (m.k === 'want') { if (net.role !== 'guest') startMode(m.m); }
+  else if (m.k === 'round') runRound(m.p);
+  else if (m.k === 'res') { if (m.id === party.rid) { party.theirs = party.mode === 'rps' ? m.v : (m.v < 0 ? Infinity : m.v); resolve(); } }
+}
+function partyTick(now) {
+  const f = fingerRead();
+  party.hist.push({ any: f.any, tot: f.tot, one: f.one, t: now });
+  while (party.hist.length > 20) party.hist.shift();
+  if (!party.mode || (party.st !== 'wait' && party.st !== 'go')) return;
+  const last = party.hist.slice(-4);
+  if (last.length < 4) return;
+  if (party.mode === 'react') {
+    if (f.any && f.tot >= 3) party.armed = true;
+    const fist = last.every(x => x.any && x.tot === 0);
+    if (party.st === 'wait' && party.armed && fist) { banner('앗! 너무 일찍 쥐었어 🙈', 0); finishMine(Infinity); }
+    else if (party.st === 'go' && fist) finishMine(Math.max(0, now - party.goT - 60));
+  } else if (party.mode === 'count' && party.st === 'go') {
+    if (last.every(x => x.any && x.tot === party.p.n)) finishMine(Math.max(0, now - party.goT - 60));
+  }
+  if (party.st === 'go' && now - party.goT > 6000) finishMine(Infinity);
+}
 
 async function start() {
   $('menu').style.display = 'none';
@@ -859,9 +1353,9 @@ async function start() {
     });
     video.srcObject = stream;
     await video.play();
-    if (!game) { game = new Game(scene, camera); game.onFire = () => fire(); }
+    if (!game) { game = new Game(scene, camera); game.onFire = () => fire(); game.onClaim = o => { if (net.conn && net.conn.open) net.conn.send({ t: 'o', c: o.id }); }; game.onBite = () => { if (navigator.vibrate) navigator.vibrate([60, 40, 60]); bang(); }; game.onLevelWin = (k, v) => levelDone(k, v); }
     $('bar').style.display = 'flex';
-    $('camBox').style.display = 'block';
+    $('camBox').style.display = 'block'; applyMirror();
     setStatus('카메라 앞에 손바닥을 보여줘 ✋');
     requestAnimationFrame(loop);
     if (net.joinId && !net.peer) netJoin(net.joinId);
@@ -919,10 +1413,11 @@ function loop() {
       if (sl < 0) sl = label === 'Left' ? rightSlot : leftSlot;
       slotOf[sl] = 0;
     }
+    if (n && !window.__hintShown) { window.__hintShown = true; banner('오른손이 왼쪽에 나오면\n아래 「좌우 바꾸기」를 눌러줘', 5000); }
     drawOverlay(r.landmarks);
     fpsN++;
     if (performance.now() - fpsT > 1000) { fpsV = fpsN; fpsN = 0; fpsT = performance.now(); }
-    const hudTxt = ['v8.2 · 인식 ' + fpsV + '회/초 · 손 ' + n + '개'];
+    const hudTxt = ['v10.1 · 인식 ' + fpsV + '회/초 · 손 ' + n + '개'];
     for (let k = 0; k < 2; k++) {
       const di = slotOf[k];
       if (di >= 0) {
@@ -932,25 +1427,32 @@ function loop() {
       } else if (game) game.updateHand(k, null, detDt, hands[k].edge);
     }
     netSendHands();
-    if (net.conn) hudTxt.push('👥 결투 중  승 ' + duel.score[0] + ' · 패 ' + duel.score[1]);
+    if (net.conn) hudTxt.push('👥 ' + (game.level === 'duel' ? '결투 중  승 ' + duel.score[0] + ' · 패 ' + duel.score[1] : LEVEL_NAME[game.level] + '  승 ' + lv.score[0] + ' · 패 ' + lv.score[1]));
     else if (net.stat) hudTxt.push(net.stat);
+    if (game && game.hudText()) hudTxt.push(game.hudText());
+    if (party.mode) { const fr = fingerRead(); hudTxt.push('🎮 ' + PMODE[party.mode] + '  승 ' + party.score[0] + ' · 패 ' + party.score[1] + '\n손가락 ' + fr.tot + '개 (첫손 ' + fr.one + ')'); }
     $('hud').textContent = hudTxt.join('\n');
     setStatus(n ? (game ? game.statusText() : '') : '손이 안 보여 ✋');
   }
   const now = performance.now();
   const fdt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
   hands.forEach(h => { if (h.has && now - h.lastSeen > (h.edge ? 1200 : 500)) h.hide(); });
-  netTick(fdt); fxTick(fdt);
+  netTick(fdt); fxTick(fdt); partyTick(now);
   if (game) game.step(fdt);
   renderer.render(scene, camera);
 }
 
 $('start').onclick = start;
 $('btnCam').onclick = () => { $('camBox').style.display = $('camBox').style.display === 'block' ? 'none' : 'block'; };
-$('btnFlip').onclick = () => { flipX = -flipX; hands.forEach(h => h.hide()); };
-$('btnReset').onclick = () => { if (game) game.reset(); };
+$('btnFlip').onclick = () => { flipX = -flipX; try { localStorage.setItem('hs_flip', String(flipX)); } catch (e) {} applyMirror(); hands.forEach(h => h.hide()); banner('좌우 바꿨어 ↔ 손 다시 보여줘', 1500); };
+applyMirror();
+$('btnReset').onclick = () => { if (game) { game.reset(); if (net.conn && net.conn.open) net.conn.send({ t: 'lv', k: 'reset' }); } };
 $('btnMulti').onclick = netHost;
 $('btnFire').onclick = () => fire();
+$('btnGames').onclick = () => { $('gmMsg').textContent = net.role === 'guest' ? '고르면 방장이 시작해줘' : ''; $('gm').style.display = 'flex'; };
+$('gmClose').onclick = () => { $('gm').style.display = 'none'; };
+document.querySelectorAll('#gm [data-l]').forEach(b => { b.onclick = () => { $('gm').style.display = 'none'; startLevel(b.dataset.l); }; });
+document.querySelectorAll('#gm [data-m]').forEach(b => { b.onclick = () => { $('gm').style.display = 'none'; startMode(b.dataset.m); }; });
 $('mpClose').onclick = () => { $('mp').style.display = 'none'; };
 $('mpCopy').onclick = async () => { try { await navigator.clipboard.writeText(net.url || ''); mpMsg('링크 복사했어 ✅'); } catch (e) { mpMsg('복사가 막혔어. 아래 링크를 꾹 눌러서 복사해줘'); } };
 if (net.joinId) { document.querySelector('#menu .sub').innerHTML = '친구가 만든 방에 들어갈 거야<br>카메라 허용하고 시작 눌러!'; $('start').textContent = '▶ 친구 방 들어가기'; }
