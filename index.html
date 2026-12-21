@@ -13,13 +13,13 @@
   #bar button{background:#ffffff33}
   #start{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:20px;padding:16px 28px;z-index:6}
   #score{position:fixed;top:36px;left:12px;font-size:28px;font-weight:bold;text-shadow:0 2px 6px #000;display:none;z-index:5;pointer-events:none}
-  #dbg{position:fixed;top:76px;left:12px;font-size:12px;color:#ffffffaa;z-index:5;pointer-events:none}
+  #hud{position:fixed;top:76px;left:12px;font-size:12px;color:#ffffffaa;z-index:5;pointer-events:none}
   #cam{position:fixed;top:44px;right:10px;width:110px;border-radius:8px;transform:scaleX(-1);display:none;z-index:4;opacity:.85}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-<div id="dbg"></div>
+<div id="hud"></div>
 <div id="score">🧺 0</div>
 <div id="status">시작 버튼을 눌러줘</div>
 <button id="start">▶ 시작 (카메라 켜기)</button>
@@ -608,16 +608,16 @@ function loop() {
       if (sl < 0) sl = label === 'Left' ? rightSlot : leftSlot;
       slotOf[sl] = 0;
     }
-    const dbg = [];
+    const hudTxt = [];
     for (let k = 0; k < 2; k++) {
       const di = slotOf[k];
       if (di >= 0) {
         const info = hands[k].update(r.landmarks[di], r.worldLandmarks[di], video.videoWidth, video.videoHeight);
         if (game) game.updateHand(k, info, detDt);
-        dbg.push((k === 0 ? '오른손' : '왼손') + ' 주먹' + info.grip.toFixed(2) + ' 핀치' + info.pinch.toFixed(2));
+        hudTxt.push((k === 0 ? '오른손' : '왼손') + ' 주먹' + info.grip.toFixed(2) + ' 핀치' + info.pinch.toFixed(2));
       } else if (game) game.updateHand(k, null, detDt, hands[k].edge);
     }
-    $('dbg').textContent = dbg.join('  ');
+    $('hud').textContent = hudTxt.join('  ');
     setStatus(n ? (game ? game.statusText() : '') : '손이 안 보여 ✋');
   }
   const now = performance.now();
